@@ -1,3 +1,3 @@
-### Stockfish.js chess engine
+### Stockfish chess engine
 
 from [https://github.com/nmrugg/stockfish.js/](https://github.com/nmrugg/stockfish.js/)

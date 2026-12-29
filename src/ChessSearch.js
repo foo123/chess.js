@@ -2,7 +2,7 @@
 *  ChessSearch
 *  Search algorithms to find best chess moves
 *  https://github.com/foo123/chess.js
-*  @VERSION: 0.11.0
+*  @VERSION: 0.12.0
 *
 **/
 !function(root, name, factory) {
@@ -74,12 +74,13 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
 
     // Related References:
     // 1. "An analysis of alpha-beta pruning", Donald E. Knuth, Ronald W. Moore, 1975
-    // 2. "Best-first fixed-depth minimax algorithms", Aske Plaat, Jonathan Schaeffer, Wim Pijls, Arie de Bruin, 1996
-    // 3. "Fuzzified Algorithm for Game Tree Search with Statistical and Analytical Evaluation", Dmitrijs Rutko, 2011
-    // 4. "Bandit based Monte-Carlo Planning", Levente Kocsis and Csaba Szepesvári, 2006
-    // 5. "Monte Carlo Tree Search: A Review of Recent Modifications and Applications", Maciej Świechowski, Konrad Godlewski, Bartosz Sawicki, Jacek Mańdziuk, 2021
-    // 6. "Pruning Game Tree by Rollouts", Bojun Huang, 2015
-    // 7. "A Rollout-Based Search Algorithm Unifying MCTS and Alpha-Beta", Hendrik Baier, 2016
+    // 2. "Random Evaluations in Chess", Don Beal, Martin C. Smith, 1994
+    // 3. "Best-first fixed-depth minimax algorithms", Aske Plaat, Jonathan Schaeffer, Wim Pijls, Arie de Bruin, 1996
+    // 4. "Fuzzified Algorithm for Game Tree Search with Statistical and Analytical Evaluation", Dmitrijs Rutko, 2011
+    // 5. "Bandit based Monte-Carlo Planning", Levente Kocsis and Csaba Szepesvári, 2006
+    // 6. "Monte Carlo Tree Search: A Review of Recent Modifications and Applications", Maciej Świechowski, Konrad Godlewski, Bartosz Sawicki, Jacek Mańdziuk, 2021
+    // 7. "Pruning Game Tree by Rollouts", Bojun Huang, 2015
+    // 8. "A Rollout-Based Search Algorithm Unifying MCTS and Alpha-Beta", Hendrik Baier, 2016
 
     var self = this,
         board = self.game.getBoard().clone(),
@@ -103,8 +104,8 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
 
     opts.algo = null != self.opts.algo ? String(self.opts.algo).toLowerCase() : "ab";
     opts.eval_pos = self.opts.eval_pos;
-    opts.eval_move = self.opts.eval_move || eval_move;
-    opts.MATE = null == self.opts.MATE ? (opts.eval_pos ? (opts.eval_pos.MATE) : (opts.eval_move.MATE)) : (self.opts.MATE);
+    opts.eval_mov = self.opts.eval_mov || eval_mov;
+    opts.MATE = null == self.opts.MATE ? (opts.eval_pos ? (opts.eval_pos.MATE) : (opts.eval_mov.MATE)) : (self.opts.MATE);
 
     opts.depth = stdMath.max((+self.opts.depth) || 0, 1);
     opts.depthM = opts.depth;
@@ -122,7 +123,7 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
 
     opts.iterativedeepening = self.opts.iterativedeepening;
     if (opts.iterativedeepening && ("mcts" !== opts.algo)) opts.depth = stdMath.min(2, opts.depthM); // iterative deepening
-    opts.heuristicpruning = "ab" === opts.algo && opts.depthMCTS > opts.depthM && opts.depthAB > opts.depthM && opts.depthBNS > opts.depthM;
+    opts.heuristicpruning = ("ab" === opts.algo) && (opts.depthMCTS > opts.depthM) && (opts.depthAB > opts.depthM) && (opts.depthBNS > opts.depthM);
 
     if (is_function(self.opts.cb))
     {
@@ -163,7 +164,7 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
     if (isFinite(time_limit))
     {
         has_timelimit = true;
-        time = time_limit * 0.9;
+        time = time_limit * 0.75;
         start = perf.now();
     }
 
@@ -184,9 +185,21 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
                 if (first_run)
                 {
                     opts.depthUCT = stdMath.max(1, opts.depthUCT);
-                    opts.iterations *= n;
+                    //opts.iterations *= n;
                 }
-                uct = moves.map(function(mov) {
+                best_move = [];
+                for (i=0; i<n; ++i)
+                {
+                    mov = moves[i];
+                    move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
+                    if (!moves_next[i]) moves_next[i] = board.all_moves_for(opponent, true);
+                    score_up_to_now = opts.eval_pos ? 0 : opts.eval_mov(board, 0, 1, color, move, moves_next[i].length);
+                    score = mcts(opts, board, opponent, 2, -1, moves_next[i], score_up_to_now);
+                    if (score > max) {max = score; best_move = [mov];}
+                    else if (score === max) {best_move.push(mov);}
+                    board.unmove(move);
+                }
+                /*uct = moves.map(function(mov) {
                     var move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true),
                         key = board.key(), uct = opts.uct[key];
                     board.unmove(move);
@@ -195,7 +208,7 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
                 });
                 mcts(opts, board, color, 1, 1, moves, 0);
                 // select based on UCT
-                best_move = arg_max(uct.map(UCT)).map(function(i) {return moves[i];});
+                best_move = arg_max(uct.map(UCT)).map(function(i) {return moves[i];});*/
             }
             else if ("bns" === opts.algo)
             {
@@ -210,7 +223,7 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
                         mov = moves[i];
                         move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
                         if (!moves_next[i]) moves_next[i] = board.all_moves_for(opponent, true);
-                        score_up_to_now = opts.eval_pos ? 0 : opts.eval_move(board, 0, 1, color, move, moves_next[i].length);
+                        score_up_to_now = opts.eval_pos ? 0 : opts.eval_mov(board, 0, 1, color, move, moves_next[i].length);
                         score = alphabeta(opts, board, opponent, 2, -1, moves_next[i], score_up_to_now, test-1, test);
                         if (score >= test)
                         {
@@ -242,13 +255,13 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
                     {
                         // time limit exceeded
                         if (log) console.log('time:'+stdMath.floor(perf.now() - start)+', limit:'+time_limit);
-                        return ret(board.encode_move(random_choice(best_move.length && ((i+1 >= 0.75*n) || (moves === best_moves)) ? best_move : best_moves, null)));
+                        return ret(board.encode_move(random_choice(best_move.length && ((i+1 > 0.5*n) || (moves === best_moves)) ? best_move : best_moves, null)));
                     }
 
                     mov = moves[i];
                     move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
                     if (!moves_next[i]) moves_next[i] = board.all_moves_for(opponent, true);
-                    score_up_to_now = opts.eval_pos ? 0 : opts.eval_move(board, 0, 1, color, move, moves_next[i].length);
+                    score_up_to_now = opts.eval_pos ? 0 : opts.eval_mov(board, 0, 1, color, move, moves_next[i].length);
 
                     switch (opts.algo)
                     {
@@ -284,10 +297,10 @@ ChessSearch.HybridSearch[proto].bestMove = function(color) {
 
             if (opts.iterativedeepening)
             {
-                if (opts.depth >= opts.depthM || opts.depth >= opts.depthMCTS) return ret(board.encode_move(random_choice(best_moves, null)));
+                if (opts.depth >= opts.depthM || opts.depth >= opts.depthMCTS || opts.depth >= opts.depthBNS) return ret(board.encode_move(random_choice(best_moves, null)));
                 order_moves(scores, moves, moves_next); // move ordering
                 opts.depth += 2; // search deeper next time
-                opts.tt = {}; // reset transposition table ??
+                //opts.tt = {}; // reset transposition table ??
                 return do_next(next);
             }
         }
@@ -308,7 +321,7 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
     if (tp)
     {
         // transposition found
-        if ("ab" === opts.algo && tp.d >= depth) return tp.v;
+        if (("ab" === opts.algo) && (tp.d >= depth)) return tp.v;
         if (tp.lo >= beta) return tp.lo;
         if (tp.hi <= alpha) return tp.hi;
         alpha = stdMath.max(alpha, tp.lo);
@@ -316,8 +329,9 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
     }
     //if (alpha >= beta) return 0 < sgn ? beta : alpha; // exact or infeasible
 
-    if (depth >= opts.depth || !moves.length)
+    if ((depth >= opts.depth) || !moves.length)
     {
+        if (!moves.length) depth = opts.depthM;
         value = opts.eval_pos ? opts.eval_pos(board, 0 > sgn ? opponent : color) : score_up_to_now;
     }
     else if (depth >= opts.depthMCTS)
@@ -357,7 +371,7 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
                 mov = moves[i];
                 move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
                 moves_next = board.all_moves_for(opponent, true);
-                score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next.length);
+                score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next.length);
                 value = stdMath.max(value, alphabeta(opts, board, opponent, depth+1, -sgn, moves_next, score, a, beta))
                 board.unmove(move);
                 if (value >= beta) break; // beta cutoff
@@ -373,7 +387,7 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
                 mov = moves[i];
                 move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
                 moves_next = board.all_moves_for(opponent, true);
-                score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next.length);
+                score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next.length);
                 value = stdMath.min(value, alphabeta(opts, board, opponent, depth+1, -sgn, moves_next, score, alpha, b));
                 board.unmove(move);
                 if (value <= alpha) break; // alpha cutoff
@@ -385,22 +399,32 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
     // store on transposition table
     tp = opts.tt[key];
     if (!tp) opts.tt[key] = tp = {lo:-INF, hi:INF, v:0, d:0};
-    tp.d = stdMath.max(tp.d, depth);
-    tp.v = value;
-    if (value <= alpha)
+    if (tp.d < depth)
     {
-        // fail low result implies an upper bound
-        tp.hi = stdMath.min(tp.hi, value);
+        tp.d = depth;
+        tp.v = value;
     }
-    if (alpha < value && value < beta)
+    if (depth >= opts.depthM)
     {
-        // accurate minimax value - will not occur if called with zero window
         tp.lo = tp.hi = value;
     }
-    if (value >= beta)
+    else
     {
-        // fail high result implies a lower bound
-        tp.lo = stdMath.max(tp.lo, value);
+        if (value <= alpha)
+        {
+            // fail low result implies an upper bound
+            tp.hi = stdMath.min(tp.hi, value);
+        }
+        if (alpha < value && value < beta)
+        {
+            // accurate minimax value - will not occur if called with zero window
+            tp.lo = tp.hi = value;
+        }
+        if (value >= beta)
+        {
+            // fail high result implies a lower bound
+            tp.lo = stdMath.max(tp.lo, value);
+        }
     }
 
     return value;
@@ -408,19 +432,21 @@ function alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, alpha
 function mtdf(opts, board, color, depth, sgn, moves, score_up_to_now)
 {
     // MTD(f) Search algorithm
-    var value = opts.f || 0, lo = -opts.MATE, hi = opts.MATE, beta, iter = 0;
+    var lo = -opts.MATE, hi = opts.MATE, beta, value = null == opts.f ? /*hi*/0 : opts.f, iter = 0;
     if (!moves.length)
     {
         value = opts.eval_pos ? opts.eval_pos(board, 0 > sgn ? OPPOSITE[color] : color) : score_up_to_now;
     }
     else
     {
+        beta = value === lo ? value+1 : value;
         do {
             ++iter;
-            beta = value === lo ? value+1 : value;
             value = alphabeta(opts, board, color, depth, sgn, moves, score_up_to_now, beta-1, beta);
             if (value < beta) hi = value; else lo = value;
-        } while ((lo+2 < hi) || (iter < 100));
+            //beta = (lo+hi) / 2;
+            beta = value === lo ? value+1 : value;
+        } while ((lo+2 < hi) || (iter < 50));
     }
     return value;
 }
@@ -453,7 +479,7 @@ function bns(opts, board, color, depth, sgn, moves, score_up_to_now, alpha, beta
                 mov = moves[i];
                 move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
                 if (!moves_next[i]) moves_next[i] = board.all_moves_for(opponent, true);
-                score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next[i].length);
+                score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next[i].length);
                 score = alphabeta(opts, board, opponent, depth+1, -sgn, moves_next[i], score, test-1, test);
                 board.unmove(move);
                 if (score >= test)
@@ -508,7 +534,7 @@ function mcts_playout(opts, board, color, depth, sgn, moves, score_up_to_now)
         return moves.reduce(function(score, mov) {
             if (opts.MATE === score) return score;
             var move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true),
-                curr_score = opts.eval_pos ? opts.eval_pos(board, 0 > sgn ? opponent : color) : opts.eval_move(board, score_up_to_now, sgn, color, move, null);
+                curr_score = opts.eval_pos ? opts.eval_pos(board, 0 > sgn ? opponent : color) : opts.eval_mov(board, score_up_to_now, sgn, color, move, null);
             board.unmove(move);
             if (null == score)
             {
@@ -546,7 +572,7 @@ function mcts_playout(opts, board, color, depth, sgn, moves, score_up_to_now)
     mov = moves[i];
     move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
     moves_next = board.all_moves_for(opponent, true);
-    score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next.length);
+    score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next.length);
     if (depth >= opts.depthAB)
     {
         value = alphabeta_rollout(opts, board, opponent, depth+1, -sgn, moves_next, score, -opts.MATE, opts.MATE);
@@ -595,7 +621,7 @@ function alphabeta_rollout(opts, board, color, depth, sgn, moves, score_up_to_no
         mov = moves[any_of(n)];
         move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
         moves_next = board.all_moves_for(opponent, true);
-        score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next.length);
+        score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next.length);
         value = mcts_playout(opts, board, opponent, depth+1, -sgn, moves_next, score);
         board.unmove(move);
     }
@@ -623,7 +649,7 @@ function alphabeta_rollout(opts, board, color, depth, sgn, moves, score_up_to_no
             mov = moves[feasible.i];
             move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true);
             moves_next = board.all_moves_for(opponent, true);
-            score = opts.eval_pos ? 0 : opts.eval_move(board, score_up_to_now, sgn, color, move, moves_next.length);
+            score = opts.eval_pos ? 0 : opts.eval_mov(board, score_up_to_now, sgn, color, move, moves_next.length);
             value = alphabeta_rollout(opts, board, opponent, depth+1, -sgn, moves_next, score, feasible.a, feasible.b);
             board.unmove(move);
         }
@@ -673,26 +699,35 @@ function win(x, MATE)
 }
 
 // custom evaluation functions ------------------
-var MATE = 1000 + 10*100;
+var MATE = 200;
 function piece_square_value(board, p, y, x)
 {
-    var VALUE = [MATE, 100, 10, 10, 20, 1], value = VALUE[p.type-1], opK;
+    /*
+    P = 100
+    N = 320
+    B = 330
+    R = 500
+    Q = 900
+    K = 20000
+    */
+    var VALUE = [MATE, 9, 3.3, 3.2, 5, 1], value = VALUE[p.type-1], opK;
     switch (p.type)
     {
         case 1: // KING, good to avoid corners
-        value += (0 === y && 0 === x) || (0 === y && 7 === x) || (7 === y && 0 === x) || (7 === y && 7 === x) ? -10 : 0;
+        value += (0 === y && 0 === x) || (0 === y && 7 === x) || (7 === y && 0 === x) || (7 === y && 7 === x) ? -2 : 0;
         break;
 
+        case 3: // BISHOP, good to avoid edges
         case 4: // KNIGHT, good to avoid edges
-        if (y < 2) value += -2*(2-y);
-        else if (y > 5) value += -2*(y-5);
-        if (x < 2) value += -2*(2-x);
-        else if (x > 5) value += -2*(x-5);
+        if (y < 2) value += -(2-y)/2;
+        else if (y > 5) value += -(y-5)/2;
+        if (x < 2) value += -(2-x)/2;
+        else if (x > 5) value += -(x-5)/2;
         break;
 
         case 6: // PAWN, good to move forward, and close to opposite king
         opK = board.king[COLOR[OPPOSITE[p.color]]];
-        value += (BLACK === p.color ? (y > 0 ? 7-y : 0) : (y < 7 ? y : 0))/4;
+        value += 0.25*(BLACK === p.color ? (y > 0 ? 7-y : 0) : (y < 7 ? y : 0));
         if (BLACK === p.color && opK.y <= y)
         {
             value += 2 >= stdMath.abs(opK.x-x) ? 0.25*(3-stdMath.abs(opK.x-x)) : 0;
@@ -705,13 +740,16 @@ function piece_square_value(board, p, y, x)
     }
     return value;
 }
-function eval_move(board, score_up_to_now, sgn, color, move, opponent_moves)
+function eval_mov(board, score_up_to_now, sgn, color, move, opponent_moves)
 {
     /*
     move evaluation function: a) material gain, b) closeness to opposite king, c) opponent mobility, ..
     */
     // O(1)
-    var f1 = 1, f2 = board.halfMoves < 15 ? 0.12 : 0, f3 = board.halfMoves < 20 ? 0 : 0.12,
+    var f1 = 1,
+        f2 = board.halfMoves < 9 ? 0.5 : 0.1,
+        f3 = board.halfMoves < 10 ? 0 : 0.25,
+        f4 = board.halfMoves < 2 ? 0.5 : 0.1,
         opK = board.king[COLOR[OPPOSITE[color]]];
     if (0 === opponent_moves) return !board.is_king_present(OPPOSITE[color]) || board.threatened_at_by(opK.y, opK.x, color) ? (sgn*MATE) : (MATE/2)/*DRAW as always positive*/;
     var moved = move[0], taken = move[5],
@@ -725,9 +763,10 @@ function eval_move(board, score_up_to_now, sgn, color, move, opponent_moves)
         opponent_mobility = opponent_moves || 0
     ;
     if (taken && (KING === taken.type)) return sgn*MATE;
-    return (score_up_to_now || 0) + sgn*(f1*gain + f2*close_to_opposite_king - f3*opponent_mobility);
+    //return (score_up_to_now || 0) + sgn*(f2*stdMath.round(-5 + stdMath.random()*10) - f3*opponent_mobility); // random evaluation is worse
+    return (score_up_to_now || 0) + sgn*(f1*gain + f2*close_to_opposite_king - f3*opponent_mobility + f4*(-1 + stdMath.random()*2));
 }
-eval_move.MATE = MATE;
+eval_mov.MATE = MATE;
 function eval_pos(board, color)
 {
     /*
@@ -764,7 +803,7 @@ function best_n_moves(n, moves, board, player)
 {
     return order_moves(moves.map(function(mov) {
         var move = board.move(mov[0], mov[1], mov[2], mov[3], mov[4], true),
-            score = eval_move(board, 0, 1, player, move, null);
+            score = eval_mov(board, 0, 1, player, move, null);
         board.unmove(move);
         return score;
     }), moves.slice()).slice(0, n);
@@ -834,6 +873,6 @@ function is_function(x)
 }
 
 // export it
-ChessSearch.VERSION = "0.11.0";
+ChessSearch.VERSION = "0.12.0";
 return ChessSearch;
 });

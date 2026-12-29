@@ -1,33 +1,6 @@
 "use strict";
 
-// use: node tournament.js player1 player2 nmatches --show --deepen --depth=DEPTH --bns=BNS --ab=AB --mcts=MCTS --uct=UCT --iter=ITER --elo=ELO --name1=PLAYER1 --name2=PLAYER2
-
-// In 6 matches of STOCKFISH 18 (ELO1900) vs SUNFISH 2023 result is 3 - 3 (0 draws,min.plies 50,max.plies 100)
-
-// In 6 matches of AB-245-d vs SUNFISH 2023 result is 1 - 5 (2 draws,min.plies 24,max.plies 120)
-
-// In 6 matches of MTDf-245-d vs SUNFISH 2023 result is 3 - 3 (0 draws,min.plies 28,max.plies 82)
-
-// In 6 matches of BNS-6 vs SUNFISH 2023 result is 2.5 - 3.5 (3 draws,min.plies 20,max.plies 106)
-// In 6 matches of BNS-7 vs SUNFISH 2023 result is 2 - 4 (2 draws,min.plies 52,max.plies 128)
-// In 6 matches of BNS-8 vs SUNFISH 2023 result is 1.5 - 4.5 (3 draws,min.plies 44,max.plies 132)
-
-// In 6 matches of MCTS-9-5-500 vs SUNFISH 2023 result is 3 - 3 (2 draws,min.plies 24,max.plies 102)
-// In 6 matches of MCTS-10-4-500 vs SUNFISH 2023 result is 3.5 - 2.5 (3 draws,min.plies 40,max.plies 62)
-// In 6 matches of MCTS-10-5-500 vs SUNFISH 2023 result is 2.5 - 3.5 (1 draw,min.plies 18,max.plies 149)
-// In 6 matches of MCTS-15-4-500 vs SUNFISH 2023 result is 2.5 - 3.5 (5 draws,min.plies 36,max.plies 118)
-// In 6 matches of MCTS-15-5-500 vs SUNFISH 2023 result is 3 - 3 (0 draws,min.plies 20,max.plies 64)
-// In 6 matches of MCTS-15-10-1000 vs SUNFISH 2023 result is 3 - 3 (4 draws,min.plies 38,max.plies 164)
-// In 6 matches of MCTS-25-4-500 vs SUNFISH 2023 result is 1.5 - 4.5 (3 draws,min.plies 32,max.plies 118)
-// In 6 matches of MCTS-25-5-500 vs SUNFISH 2023 result is 2 - 4 (4 draws,min.plies 34,max.plies 142)
-// In 6 matches of MCTS-25-10-1000 vs SUNFISH 2023 result is 2 - 4 (2 draws,min.plies 42,max.plies 138)
-// In 6 matches of MCTS-35-4-500 vs SUNFISH 2023 result is 1.5 - 4.5 (3 draws,min.plies 30,max.plies 128)
-// In 6 matches of MCTS-35-5-500 vs SUNFISH 2023 result is 2.5 - 3.5 (3 draws,min.plies 38,max.plies 124)
-
-// In 6 matches of ABMCTS-10-5-3-100 vs SUNFISH 2023 result is 3.5 - 2.5 (1 draw,min.plies 18,max.plies 96)
-
-// In 6 matches of MIXED(MTDf,MCTS-10) vs SUNFISH 2023 result is 2 - 4 (2 draws,min.plies 40,max.plies 182)
-// In 6 matches of MIXED(MCTS-10,MTDf) vs SUNFISH 2023 result is 3 - 3 (2 draws,min.plies 30,max.plies 94)
+// use: node tournament.js player1 player2 nmatches --show --deepen --depth=DEPTH --depth2=DEPTH2 --bns=BNS --ab=AB --mcts=MCTS --uct=UCT --iter=ITER --elo=ELO --name1=PLAYER1 --name2=PLAYER2
 
 const args = (function parse_args() {
     const echo = console.log;
@@ -39,6 +12,7 @@ const args = (function parse_args() {
         SHOW:           false,
         DEEPEN:         false,
         DEPTH:          3,
+        DEPTH2:         3,
         BNS:            Infinity,
         AB:             Infinity,
         MCTS:           Infinity,
@@ -75,20 +49,58 @@ const args = (function parse_args() {
     }
 
     args.NUM_MATCHES = parseInt(process.argv[4] || '1') || 1;
-    let i = 5;
+    let i = 5, is_depth2 = false;
     while (process.argv.length > i)
     {
-        if ('--show' === process.argv[i].toLowerCase()) args.SHOW = true;
-        if ('--deepen' === process.argv[i].toLowerCase()) args.DEEPEN = true;
-        if ('--depth=' === process.argv[i].slice(0, 8).toLowerCase()) args.DEPTH = parseInt(process.argv[i].slice(8).trim()) || 0;
-        if ('--bns=' === process.argv[i].slice(0, 6).toLowerCase()) args.BNS = parseInt(process.argv[i].slice(6).trim()) || 0;
-        if ('--ab=' === process.argv[i].slice(0, 5).toLowerCase()) args.AB = parseInt(process.argv[i].slice(5).trim()) || 0;
-        if ('--mcts=' === process.argv[i].slice(0, 7).toLowerCase()) args.MCTS = parseInt(process.argv[i].slice(7).trim()) || 0;
-        if ('--uct=' === process.argv[i].slice(0, 6).toLowerCase()) args.UCT = parseInt(process.argv[i].slice(6).trim()) || 0;
-        if ('--iter=' === process.argv[i].slice(0, 7).toLowerCase()) args.ITER = parseInt(process.argv[i].slice(7).trim()) || 100;
-        if ('--elo=' === process.argv[i].slice(0, 6).toLowerCase()) args.ELO = parseInt(process.argv[i].slice(6).trim()) || 1500;
-        if ('--name1=' === process.argv[i].slice(0, 8).toLowerCase()) args.PLAYER1.name = process.argv[i].slice(8).trim();
-        if ('--name2=' === process.argv[i].slice(0, 8).toLowerCase()) args.PLAYER2.name = process.argv[i].slice(8).trim();
+        if ('--show' === process.argv[i].toLowerCase())
+        {
+            args.SHOW = true;
+        }
+        if ('--deepen' === process.argv[i].toLowerCase())
+        {
+            args.DEEPEN = true;
+        }
+        if ('--depth=' === process.argv[i].slice(0, 8).toLowerCase() && !is_depth2)
+        {
+            args.DEPTH = parseInt(process.argv[i].slice(8).trim()) || 0;
+            is_depth2 = true;
+        }
+        if ('--depth=' === process.argv[i].slice(0, 8).toLowerCase() && is_depth2)
+        {
+            args.DEPTH2 = parseInt(process.argv[i].slice(8).trim()) || 0;
+        }
+        if ('--bns=' === process.argv[i].slice(0, 6).toLowerCase())
+        {
+            args.BNS = parseInt(process.argv[i].slice(6).trim()) || 0;
+        }
+        if ('--ab=' === process.argv[i].slice(0, 5).toLowerCase())
+        {
+            args.AB = parseInt(process.argv[i].slice(5).trim()) || 0;
+        }
+        if ('--mcts=' === process.argv[i].slice(0, 7).toLowerCase())
+        {
+            args.MCTS = parseInt(process.argv[i].slice(7).trim()) || 0;
+        }
+        if ('--uct=' === process.argv[i].slice(0, 6).toLowerCase())
+        {
+            args.UCT = parseInt(process.argv[i].slice(6).trim()) || 0;
+        }
+        if ('--iter=' === process.argv[i].slice(0, 7).toLowerCase())
+        {
+            args.ITER = parseInt(process.argv[i].slice(7).trim()) || 100;
+        }
+        if ('--elo=' === process.argv[i].slice(0, 6).toLowerCase())
+        {
+            args.ELO = parseInt(process.argv[i].slice(6).trim()) || 1500;
+        }
+        if ('--name1=' === process.argv[i].slice(0, 8).toLowerCase())
+        {
+            args.PLAYER1.name = process.argv[i].slice(8).trim();
+        }
+        if ('--name2=' === process.argv[i].slice(0, 8).toLowerCase())
+        {
+            args.PLAYER2.name = process.argv[i].slice(8).trim();
+        }
         ++i;
     }
     return args;
@@ -102,14 +114,18 @@ const engine = {
     stockfish:  null
 };
 let repl = null;
+function depth(player)
+{
+    return player === args.PLAYER2.player ? args.DEPTH2 : args.DEPTH;
+}
 const algorithm = {
     ab:        {algo:"ab", iterativedeepening:true, depth:245, time:10000, log:args.SHOW},
     mtdf:      {algo:"mtdf", iterativedeepening:true, depth:245, time:10000, log:args.SHOW},
-    bns:       {algo:"bns", iterativedeepening:args.DEEPEN, depth:args.DEPTH, time:10000, log:args.SHOW},
-    mcts:      {algo:"mcts", iterations:args.ITER, uct:args.UCT, depth:args.DEPTH, time:10000, log:args.SHOW},
-    mctsab:    {algo:"mcts", iterations:args.ITER, uct:args.UCT, mcts:args.MCTS, ab:args.AB, depth:args.DEPTH, time:10000, log:args.SHOW},
-    abmcts:    {algo:"ab", iterativedeepening:args.DEEPEN, iterations:args.ITER, uct:args.UCT, mcts:args.MCTS, depth:args.DEPTH, time:10000, log:args.SHOW},
-    abbns:     {algo:"ab", iterativedeepening:args.DEEPEN, bns:args.BNS, depth:args.DEPTH, time:10000, log:args.SHOW},
+    bns:       {algo:"bns", iterativedeepening:args.DEEPEN, depth:depth("bns"), time:10000, log:args.SHOW},
+    mcts:      {algo:"mcts", iterations:args.ITER, uct:args.UCT, depth:depth("mcts"), time:10000, log:args.SHOW},
+    mctsab:    {algo:"mcts", iterations:args.ITER, uct:args.UCT, mcts:args.MCTS, ab:args.AB, depth:depth("mctsab"), time:10000, log:args.SHOW},
+    abmcts:    {algo:"ab", iterativedeepening:args.DEEPEN, iterations:args.ITER, uct:args.UCT, mcts:args.MCTS, depth:depth("abmcts"), time:10000, log:args.SHOW},
+    abbns:     {algo:"ab", iterativedeepening:args.DEEPEN, bns:args.BNS, depth:depth("abbns"), time:10000, log:args.SHOW},
     sunfish:   {depth:245, time:10000},
     stockfish: {elo:args.ELO, depth:245, time:10000}
 };
@@ -147,25 +163,25 @@ const play = {
     },
     mixed1: function(game, then) {
         const mtdf = {algo:"mtdf", iterativedeepening:true, depth:245, time:10000, log:args.SHOW};
-        const mcts = {algo:"mcts", iterations:500, uct:4, depth:10, time:10000, log:args.SHOW};
+        const mcts = {algo:"mcts", iterations:200, uct:3, depth:4, time:10000, log:args.SHOW};
         const board = game.getBoard();
         then((new ChessSearch.HybridSearch(game, game.isCheck() ? mtdf : mcts)).bestMove(board.turn));
     },
     mixed2: function(game, then) {
         const mtdf = {algo:"mtdf", iterativedeepening:true, depth:245, time:10000, log:args.SHOW};
-        const mcts = {algo:"mcts", iterations:500, uct:4, depth:10, time:10000, log:args.SHOW};
+        const mcts = {algo:"mcts", iterations:200, uct:3, depth:4, time:10000, log:args.SHOW};
         const board = game.getBoard();
         then((new ChessSearch.HybridSearch(game, game.isCheck() ? mcts : mtdf)).bestMove(board.turn));
     },
     mixed3: function(game, then) {
-        const bns = {algo:"bns", depth:7, time:10000, log:args.SHOW};
-        const mcts = {algo:"mcts", iterations:500, uct:4, depth:10, time:10000, log:args.SHOW};
+        const bns = {algo:"bns", depth:4, time:10000, log:args.SHOW};
+        const mcts = {algo:"mcts", iterations:200, uct:3, depth:4, time:10000, log:args.SHOW};
         const board = game.getBoard();
         then((new ChessSearch.HybridSearch(game, game.isCheck() ? mcts : bns)).bestMove(board.turn));
     },
     mixed4: function(game, then) {
-        const bns = {algo:"bns", depth:7, time:10000, log:args.SHOW};
-        const mcts = {algo:"mcts", iterations:500, uct:4, depth:10, time:10000, log:args.SHOW};
+        const bns = {algo:"bns", depth:4, time:10000, log:args.SHOW};
+        const mcts = {algo:"mcts", iterations:200, uct:3, depth:4, time:10000, log:args.SHOW};
         const board = game.getBoard();
         then((new ChessSearch.HybridSearch(game, game.isCheck() ? bns : mcts)).bestMove(board.turn));
     },

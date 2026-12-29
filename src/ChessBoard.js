@@ -176,7 +176,7 @@ function ChessBoard(get_piece_at)
         var ii, i, jj, j, k,
             square, square_color,
             piece, out = '';
-        out += '  ';
+        out += '  ';// + ("terminal" === type ? ' ' : '');
         for (i=0; i<8; ++i)
         {
             out += '  ' + String.fromCharCode('a'.charCodeAt(0) + ("black" === forPlayer ? 7-i : i)) + '  ' + ("terminal" === type ? ' ' : '');
@@ -234,7 +234,7 @@ function ChessBoard(get_piece_at)
             }
         }
         out += "\n";
-        out += '  ';
+        out += '  ';// + ("terminal" === type ? ' ' : '');
         for (i=0; i<8; ++i)
         {
             out += '  ' + String.fromCharCode('a'.charCodeAt(0) + ("black" ===forPlayer ? 7-i : i)) + '  ' + ("terminal" === type ? ' ' : '');
